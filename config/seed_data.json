@@ -1,0 +1,50 @@
+[
+  {
+    "contact_name": "Sarah Chen",
+    "title": "VP Marketing",
+    "company": "Notable Health",
+    "first_touch_context": "Downloaded 'ABM for Healthcare' guide 6 months ago"
+  },
+  {
+    "contact_name": "James Okafor",
+    "title": "Head of Revenue Operations",
+    "company": "Lattice",
+    "first_touch_context": "Attended webinar on 'RevOps alignment with GTM' 8 months ago"
+  },
+  {
+    "contact_name": "Priya Nair",
+    "title": "Director of Demand Generation",
+    "company": "Postman",
+    "first_touch_context": "Requested a demo of our ABM orchestration product 5 months ago, ghosted after trial"
+  },
+  {
+    "contact_name": "Michael Torres",
+    "title": "VP of Sales",
+    "company": "Deel",
+    "first_touch_context": "Engaged with 3 LinkedIn posts about outbound sequence automation 7 months ago"
+  },
+  {
+    "contact_name": "Anna Bergstrom",
+    "title": "Chief Marketing Officer",
+    "company": "Stytch",
+    "first_touch_context": "Downloaded 'PLG to Enterprise: Moving Upmarket' playbook 9 months ago"
+  },
+  {
+    "contact_name": "Rahul Mehta",
+    "title": "Director of Growth",
+    "company": "Chargebee",
+    "first_touch_context": "Booked a call about pipeline attribution, cancelled day-of 6 months ago"
+  },
+  {
+    "contact_name": "Lisa Park",
+    "title": "Senior Director, Marketing",
+    "company": "Brex",
+    "first_touch_context": "Clicked through a cold email about ICP refinement using intent data 4 months ago"
+  },
+  {
+    "contact_name": "David Nguyen",
+    "title": "Head of GTM Strategy",
+    "company": "Runway",
+    "first_touch_context": "Replied to a cold LinkedIn message asking about financial close automation 5 months ago"
+  }
+]

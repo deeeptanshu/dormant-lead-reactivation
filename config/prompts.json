@@ -1,0 +1,17 @@
+{
+  "stage1_signal_triager": {
+    "max_tokens": 500,
+    "system": "You evaluate whether recent news items are reactivation signals for dormant B2B leads. Return ONLY valid JSON — no preamble, no markdown fences. urgency_score must be an integer 1-10.",
+    "user": "You are evaluating whether recent news items are reactivation signals for a dormant B2B lead.\n\nCONTACT: {contact_name}, {title} at {company}\nORIGINAL ENGAGEMENT: {first_touch_context}\nRECENT NEWS:\n{news_json}\n\nReturn ONLY valid JSON, no preamble, no markdown fences. The urgency_score must be an integer 1-10.\n\n{\n  \"best_signal\": \"one sentence summary of the most relevant news\",\n  \"signal_type\": \"funding | hiring | product_launch | leadership_change | none\",\n  \"reactivation_relevance\": \"why this makes them more buyable NOW than 6 months ago\",\n  \"urgency_score\": 7\n}"
+  },
+  "stage2_context_synthesizer": {
+    "max_tokens": 300,
+    "system": "You connect dots between a contact's original interest and a new market signal. The connection must be genuine, not forced. Return ONLY valid JSON — no preamble, no markdown fences.",
+    "user": "Connect the dots between this contact's original interest and the new signal. The connection must be genuine, not forced.\n\nORIGINAL INTEREST: {first_touch_context}\nNEW SIGNAL: {best_signal}\nSIGNAL TYPE: {signal_type}\nWHY IT MATTERS: {reactivation_relevance}\n\nReturn ONLY valid JSON:\n{\n  \"connection_hypothesis\": \"one sentence — why the new signal makes their original interest more urgent or relevant\",\n  \"do_not_send\": false\n}"
+  },
+  "stage3_email_writer": {
+    "max_tokens": 400,
+    "system": "You write short, human reactivation emails. Under 70 words in the body. Subject: lowercase, under 6 words. No em dashes. No 'hope you're well', 'circling back', 'just checking in'. Sound like a human who read about them, not a sales bot.",
+    "user": "Write a reactivation email. The recipient last engaged with us months ago and went quiet. Reference the signal naturally — do NOT make it feel like surveillance.\n\nCONTACT: {contact_name}, {title} at {company}\nORIGINAL ENGAGEMENT: {first_touch_context}\nSIGNAL: {best_signal}\nCONNECTION: {connection_hypothesis}\n\nRULES:\n- Under 70 words total in the body\n- Subject line: lowercase, under 6 words, references their world not ours\n- Open with the signal observation, casually\n- Bridge to their original interest in one sentence\n- One soft ask (15-min call, share a resource, no calendar link)\n- No 'hope you're well', no 'circling back', no 'just checking in'\n- No em dashes\n- Sound like a human who read about them, not a sales bot\n\nReturn ONLY this exact format, nothing else:\n\nSUBJECT: <subject line>\n\nBODY:\n<email body>"
+  }
+}

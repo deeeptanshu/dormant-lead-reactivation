@@ -1,0 +1,234 @@
+{
+  "name": "Dormant Lead Reactivation Engine",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "node-1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const contacts = [\n  { contact_name: 'Sarah Chen', title: 'VP Marketing', company: 'Notable Health', first_touch_context: 'Downloaded ABM for Healthcare guide 6 months ago' },\n  { contact_name: 'James Okafor', title: 'Head of Revenue Operations', company: 'Lattice', first_touch_context: 'Attended webinar on RevOps alignment with GTM 8 months ago' },\n  { contact_name: 'Priya Nair', title: 'Director of Demand Generation', company: 'Postman', first_touch_context: 'Requested a demo of our ABM orchestration product 5 months ago, ghosted after trial' },\n  { contact_name: 'Michael Torres', title: 'VP of Sales', company: 'Deel', first_touch_context: 'Engaged with 3 LinkedIn posts about outbound sequence automation 7 months ago' },\n  { contact_name: 'Anna Bergstrom', title: 'Chief Marketing Officer', company: 'Stytch', first_touch_context: 'Downloaded PLG to Enterprise: Moving Upmarket playbook 9 months ago' },\n  { contact_name: 'Rahul Mehta', title: 'Director of Growth', company: 'Chargebee', first_touch_context: 'Booked a call about pipeline attribution, cancelled day-of 6 months ago' },\n  { contact_name: 'Lisa Park', title: 'Senior Director, Marketing', company: 'Brex', first_touch_context: 'Clicked through a cold email about ICP refinement using intent data 4 months ago' },\n  { contact_name: 'David Nguyen', title: 'Head of GTM Strategy', company: 'Runway', first_touch_context: 'Replied to a cold LinkedIn message asking about financial close automation 5 months ago' }\n];\nreturn contacts.map(c => ({ json: c }));"
+      },
+      "id": "node-2",
+      "name": "Seed Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "node-3",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://google.serper.dev/news",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-API-KEY", "value": "={{ $credentials.httpHeaderAuth.value }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "q", "value": "={{ $json.company }}" },
+            { "name": "num", "value": 5 }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-4",
+      "name": "Fetch News (Serper)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [600, 300],
+      "credentials": {
+        "httpHeaderAuth": { "id": "serper-cred", "name": "Serper API Key" }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"anthropic/claude-sonnet-4-5\",\n  \"max_tokens\": 500,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You evaluate whether recent news items are reactivation signals for dormant B2B leads. Return ONLY valid JSON — no preamble, no markdown fences. urgency_score must be an integer 1-10.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"You are evaluating whether recent news items are reactivation signals for a dormant B2B lead.\\n\\nCONTACT: {{ $('Loop Over Items').item.json.contact_name }}, {{ $('Loop Over Items').item.json.title }} at {{ $('Loop Over Items').item.json.company }}\\nORIGINAL ENGAGEMENT: {{ $('Loop Over Items').item.json.first_touch_context }}\\nRECENT NEWS:\\n{{ JSON.stringify($json.news.slice(0,5).map(n => ({title: n.title, snippet: n.snippet, date: n.date})), null, 2) }}\\n\\nReturn ONLY valid JSON, no preamble, no markdown fences. The urgency_score must be an integer 1-10.\\n\\n{\\n  \\\"best_signal\\\": \\\"one sentence summary of the most relevant news\\\",\\n  \\\"signal_type\\\": \\\"funding | hiring | product_launch | leadership_change | none\\\",\\n  \\\"reactivation_relevance\\\": \\\"why this makes them more buyable NOW than 6 months ago\\\",\\n  \\\"urgency_score\\\": 7\\n}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "node-5",
+      "name": "Stage 1: Signal Triager",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [800, 300],
+      "credentials": {
+        "httpHeaderAuth": { "id": "openrouter-cred", "name": "OpenRouter API Key" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.choices[0].message.content.trim();\nconst cleaned = raw.replace(/```json\\s*/g, '').replace(/```/g, '').trim();\nconst parsed = JSON.parse(cleaned);\nreturn [{ json: { ...parsed, _contact: $('Loop Over Items').item.json } }];"
+      },
+      "id": "node-6",
+      "name": "Parse Stage 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-urgency",
+              "leftValue": "={{ $json.urgency_score }}",
+              "rightValue": 7,
+              "operator": { "type": "number", "operation": "gte" }
+            },
+            {
+              "id": "cond-signal",
+              "leftValue": "={{ $json.signal_type }}",
+              "rightValue": "none",
+              "operator": { "type": "string", "operation": "notEquals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-7",
+      "name": "IF: Urgency >= 7",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"anthropic/claude-sonnet-4-5\",\n  \"max_tokens\": 300,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You connect dots between a contact's original interest and a new market signal. The connection must be genuine, not forced. Return ONLY valid JSON — no preamble, no markdown fences.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Connect the dots between this contact's original interest and the new signal. The connection must be genuine, not forced.\\n\\nORIGINAL INTEREST: {{ $json._contact.first_touch_context }}\\nNEW SIGNAL: {{ $json.best_signal }}\\nSIGNAL TYPE: {{ $json.signal_type }}\\nWHY IT MATTERS: {{ $json.reactivation_relevance }}\\n\\nReturn ONLY valid JSON:\\n{\\n  \\\"connection_hypothesis\\\": \\\"one sentence — why the new signal makes their original interest more urgent or relevant\\\",\\n  \\\"do_not_send\\\": false\\n}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "node-8",
+      "name": "Stage 2: Context Synthesizer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1400, 200],
+      "credentials": {
+        "httpHeaderAuth": { "id": "openrouter-cred", "name": "OpenRouter API Key" }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"anthropic/claude-sonnet-4-5\",\n  \"max_tokens\": 400,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You write short, human reactivation emails. Under 70 words in the body. Subject: lowercase, under 6 words. No em dashes. No 'hope you're well', 'circling back', 'just checking in'. Sound like a human who read about them, not a sales bot.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Write a reactivation email. The recipient last engaged with us months ago and went quiet. Reference the signal naturally — do NOT make it feel like surveillance.\\n\\nCONTACT: {{ $('Parse Stage 1').item.json._contact.contact_name }}, {{ $('Parse Stage 1').item.json._contact.title }} at {{ $('Parse Stage 1').item.json._contact.company }}\\nORIGINAL ENGAGEMENT: {{ $('Parse Stage 1').item.json._contact.first_touch_context }}\\nSIGNAL: {{ $('Parse Stage 1').item.json.best_signal }}\\nCONNECTION: {{ JSON.parse($json.choices[0].message.content.replace(/```json\\\\s*/g,'').replace(/```/g,'')).connection_hypothesis }}\\n\\nRULES:\\n- Under 70 words total in the body\\n- Subject line: lowercase, under 6 words, references their world not ours\\n- Open with the signal observation, casually\\n- Bridge to their original interest in one sentence\\n- One soft ask (15-min call, share a resource, no calendar link)\\n- No 'hope you're well', no 'circling back', no 'just checking in'\\n- No em dashes\\n- Sound like a human who read about them, not a sales bot\\n\\nReturn ONLY this exact format, nothing else:\\n\\nSUBJECT: <subject line>\\n\\nBODY:\\n<email body>\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "node-9",
+      "name": "Stage 3: Email Writer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1600, 200],
+      "credentials": {
+        "httpHeaderAuth": { "id": "openrouter-cred", "name": "OpenRouter API Key" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const contact = $('Parse Stage 1').item.json._contact;\nconst stage1 = $('Parse Stage 1').item.json;\nconst emailRaw = $json.choices[0].message.content.trim();\n\nconst subjectMatch = emailRaw.match(/SUBJECT:\\s*(.+)/);\nconst bodyMatch = emailRaw.match(/BODY:\\s*([\\s\\S]+)/);\n\nreturn [{\n  json: {\n    contact: contact.contact_name,\n    title: contact.title,\n    company: contact.company,\n    urgency_score: stage1.urgency_score,\n    signal_type: stage1.signal_type,\n    best_signal: stage1.best_signal,\n    email: {\n      subject: subjectMatch ? subjectMatch[1].trim() : '',\n      body: bodyMatch ? bodyMatch[1].trim() : ''\n    }\n  }\n}];"
+      },
+      "id": "node-10",
+      "name": "Final Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1800, 200]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Seed Data", "type": "main", "index": 0 }]]
+    },
+    "Seed Data": {
+      "main": [[{ "node": "Loop Over Items", "type": "main", "index": 0 }]]
+    },
+    "Loop Over Items": {
+      "main": [[{ "node": "Fetch News (Serper)", "type": "main", "index": 0 }]]
+    },
+    "Fetch News (Serper)": {
+      "main": [[{ "node": "Stage 1: Signal Triager", "type": "main", "index": 0 }]]
+    },
+    "Stage 1: Signal Triager": {
+      "main": [[{ "node": "Parse Stage 1", "type": "main", "index": 0 }]]
+    },
+    "Parse Stage 1": {
+      "main": [[{ "node": "IF: Urgency >= 7", "type": "main", "index": 0 }]]
+    },
+    "IF: Urgency >= 7": {
+      "main": [
+        [{ "node": "Stage 2: Context Synthesizer", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Stage 2: Context Synthesizer": {
+      "main": [[{ "node": "Stage 3: Email Writer", "type": "main", "index": 0 }]]
+    },
+    "Stage 3: Email Writer": {
+      "main": [[{ "node": "Final Output", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": ""
+  },
+  "pinData": {}
+}
